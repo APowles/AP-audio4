@@ -1,0 +1,40 @@
+name: Publish the audio site
+
+# Publishes every folder whose name ends in "audio" (for example amaudio-style sets added later) as the audio site 4,
+# at <origin>/AP-audio4/. Runs on every push and by hand.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lay out the site (audio folders only)
+        run: |
+          mkdir _site
+          for d in *audio; do [ -d "$d" ] && cp -r "$d" _site/ || true; done
+          touch _site/.nojekyll
+          echo '<!doctype html><title>Audio 3</title>' > _site/index.html
+          du -sh _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: dep
+        uses: actions/deploy-pages@v4
