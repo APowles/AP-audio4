@@ -17,7 +17,7 @@ MAN = os.path.join(ROOT, '_tools', 'vemp3', 'manifest.json')
 VOICES = {
     'fr': ['fr-FR-RemyMultilingualNeural', 'fr-FR-HenriNeural'],
     'en': ['en-GB-RyanNeural', 'en-GB-ThomasNeural'],
-    'it': ['it-IT-GiuseppeMultilingualNeural', 'it-IT-DiegoNeural'],
+    'it': ['it-IT-DiegoNeural'],   # 3 Dec 2026: Giuseppe (multilingual) read short Italian words with an English or French accent; Diego is Italian only
     'es': ['es-ES-AlvaroNeural'],   # Spanish: Alvaro (Andrew, 2 Dec 2026; a man's voice everywhere)
 }
 ORDER = ['fr', 'en', 'it', 'es']
@@ -92,15 +92,15 @@ async def main():
         if f.endswith('.part') or f.endswith('.raw'):
             os.remove(os.path.join(OUT, f))
     REM = set(_load(os.path.join(OUT, 'remade.json')) or [])
-    todo = [(k, v) for k, v in clips.items() if not os.path.exists(os.path.join(OUT, k + '.mp3')) or (k in VT and k not in REM)]
+    todo = [(k, v) for k, v in clips.items() if not os.path.exists(os.path.join(OUT, k + '.mp3')) or ((k in VT or v['lang'] == 'it') and k not in REM)]
     todo.sort(key=lambda kv: ORDER.index(kv[1]['lang']))   # French first (Andrew, 2 Dec 2026); the sort is stable, so the order within a language is unchanged
     stats = {'done': 0, 'failed': []}
     sem = asyncio.Semaphore(a.jobs)
     await asyncio.gather(*(one(k, v, sem, stats) for k, v in todo[:a.max]))
-    REM |= {k for k in stats.get('ok', []) if k in VT}
+    REM |= {k for k in stats.get('ok', []) if k in VT or allc[k]['lang'] == 'it'}
     with open(os.path.join(OUT, 'remade.json'), 'w') as fh:
         json.dump(sorted(REM), fh, separators=(',', ':'))
-    pending = sum(1 for k in clips if k in VT and k not in REM)
+    pending = sum(1 for k in clips if (k in VT or clips[k]['lang'] == 'it') and k not in REM)
     have = sorted(k for k in allc if os.path.exists(os.path.join(OUT, k + '.mp3')))
     with open(os.path.join(OUT, 'index.json'), 'w') as fh:
         json.dump(have, fh, separators=(',', ':'))
