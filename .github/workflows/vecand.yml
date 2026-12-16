@@ -1,0 +1,63 @@
+name: Make candidate Italian loanword clips and publish the audio site
+
+# Andrew's listening page (16 Dec 2026): makes vecandaudio/<id>-A.mp3 and -B.mp3 (Diego) from _tools/vecand/cand.json, then publishes the audio folders.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: vecand
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'edge-tts>=6.1'
+      - name: Make the candidate clips
+        run: |
+          git config user.name "audio bot"
+          git config user.email "audio-bot@users.noreply.github.com"
+          python3 _tools/vecand/make_cand.py
+          cp _tools/vecand/index.html vecandaudio/index.html
+          git add vecandaudio
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Candidate Italian loanword clips for listening"
+            for t in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          fi
+          ls vecandaudio | wc -l
+
+  deploy:
+    needs: make
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Lay out the site (audio folders only)
+        run: |
+          mkdir _site
+          for d in *audio; do [ -d "$d" ] && cp -r "$d" _site/ || true; done
+          touch _site/.nojekyll
+          echo '<!doctype html><title>Audio</title>' > _site/index.html
+          du -sh _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: dep
+        uses: actions/deploy-pages@v4
